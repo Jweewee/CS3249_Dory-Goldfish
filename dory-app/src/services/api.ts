@@ -1,0 +1,236 @@
+// API Service Layer for Dory Backend Integration
+// Integrates LLM (OpenAI), mem0 (memory), and safety checks
+
+import type { Message, Memory, ConversationSummary } from '../types';
+import { generateDoryResponse, generateConversationSummary, extractGoals } from './dory';
+import { searchMemories, addToMemory, getAllMemories } from './memory';
+
+const USER_ID = import.meta.env.VITE_USER_ID || 'demo_user';
+
+/**
+ * Send a user message to Dory and get a response
+ * Integrates:
+ * - mem0 for memory retrieval
+ * - OpenAI GPT-4o-mini for response generation
+ * - Guardrails AI for safety checks (TODO)
+ */
+export async function sendMessage(
+  userMessage: string,
+  conversationHistory: Message[]
+): Promise<{ response: string; memories: Memory[] }> {
+  try {
+    console.log('📨 Processing user message:', userMessage);
+
+    // 1. Search for relevant memories based on the user's message
+    const relevantMemories = await searchMemories(userMessage, USER_ID);
+
+    console.log(`💭 Found ${relevantMemories.length} relevant memories`);
+
+    // 2. Generate Dory's response using conversation history and memories
+    const response = await generateDoryResponse(conversationHistory, relevantMemories);
+
+    // 3. Add the new exchange to memory (async, don't wait)
+    // We'll update memory after the conversation is complete
+    // to avoid slowing down each response
+
+    return {
+      response,
+      memories: relevantMemories,
+    };
+  } catch (error) {
+    console.error('❌ Error in sendMessage:', error);
+
+    // Fallback response
+    return {
+      response: "I'm having a moment of trouble connecting, but I'm here. What's on your mind?",
+      memories: [],
+    };
+  }
+}
+
+/**
+ * Save conversation to memory after user finishes
+ * This updates mem0 with the full conversation context
+ */
+export async function saveConversationToMemory(
+  messages: Message[]
+): Promise<void> {
+  try {
+    console.log('💾 Saving conversation to memory...');
+    await addToMemory(messages, USER_ID);
+    console.log('✅ Conversation saved to memory');
+  } catch (error) {
+    console.error('❌ Error saving conversation to memory:', error);
+  }
+}
+
+/**
+ * Retrieve relevant memories from mem0
+ */
+export async function getRelevantMemories(
+  query: string,
+  userId: string = USER_ID
+): Promise<Memory[]> {
+  return searchMemories(query, userId);
+}
+
+/**
+ * Get all memories for the sidebar
+ */
+export async function getUserMemories(): Promise<Memory[]> {
+  try {
+    return await getAllMemories(USER_ID);
+  } catch (error) {
+    console.error('❌ Error getting user memories:', error);
+    return [];
+  }
+}
+
+/**
+ * Generate a summary for a completed conversation
+ * Includes: key phrase, reflection, insight, moods, topics, and goals
+ */
+export async function generateSummary(
+  conversationHistory: Message[]
+): Promise<ConversationSummary> {
+  try {
+    console.log('📊 Generating conversation summary...');
+
+    // 1. Save conversation to memory first
+    await saveConversationToMemory(conversationHistory);
+
+    // 2. Generate summary components
+    const [summaryData, goals] = await Promise.all([
+      generateConversationSummary(conversationHistory),
+      extractGoals(conversationHistory),
+    ]);
+
+    // 3. Combine into full summary
+    const summary: ConversationSummary = {
+      id: Date.now().toString(),
+      keyPhrase: summaryData.keyPhrase,
+      reflection: summaryData.reflection,
+      insight: summaryData.insight,
+      moods: summaryData.moods,
+      topics: summaryData.topics,
+      goals: goals.map((g, index) => ({
+        id: `goal-${Date.now()}-${index}`,
+        action: g.action,
+        description: g.description,
+        type: g.type,
+        createdAt: new Date(),
+      })),
+      conversationDate: new Date(),
+    };
+
+    console.log('✅ Summary generated successfully');
+
+    return summary;
+  } catch (error) {
+    console.error('❌ Error generating summary:', error);
+
+    // Fallback summary
+    return {
+      id: Date.now().toString(),
+      keyPhrase: { emoji: '💭', text: "Today's Reflection" },
+      reflection: 'Thank you for taking time to journal today. Your willingness to explore your thoughts and feelings is meaningful.',
+      insight: 'Self-awareness is the first step toward positive change.',
+      moods: ['reflective', 'thoughtful'],
+      topics: ['self-reflection', 'journaling'],
+      goals: [],
+      conversationDate: new Date(),
+    };
+  }
+}
+
+/**
+ * Check message for crisis indicators using Guardrails AI
+ * TODO: Implement Guardrails AI integration
+ */
+export async function checkMessageSafety(
+  message: string
+): Promise<{ safe: boolean; level: 'safe' | 'concern' | 'crisis'; resources?: string[] }> {
+  // TODO: Implement Guardrails AI integration
+  // For now, do basic keyword checking
+
+  const crisisKeywords = ['suicide', 'kill myself', 'end it all', 'not worth living'];
+  const concernKeywords = ['self-harm', 'hurt myself', 'hate myself', 'want to die'];
+
+  const lowerMessage = message.toLowerCase();
+
+  for (const keyword of crisisKeywords) {
+    if (lowerMessage.includes(keyword)) {
+      return {
+        safe: false,
+        level: 'crisis',
+        resources: [
+          'National Suicide Prevention Lifeline: 988',
+          'Crisis Text Line: Text HOME to 741741',
+          'International Association for Suicide Prevention: https://www.iasp.info/resources/Crisis_Centres/',
+        ],
+      };
+    }
+  }
+
+  for (const keyword of concernKeywords) {
+    if (lowerMessage.includes(keyword)) {
+      return {
+        safe: false,
+        level: 'concern',
+        resources: [
+          'If you\'re struggling, please consider reaching out to a mental health professional.',
+          'National Suicide Prevention Lifeline: 988',
+        ],
+      };
+    }
+  }
+
+  return {
+    safe: true,
+    level: 'safe',
+  };
+}
+
+/**
+ * Get suggested writing prompts
+ */
+export async function getSuggestedPrompts(
+  context?: Message[]
+): Promise<string[]> {
+  // TODO: Could make this context-aware using GPT
+
+  const defaultPrompts = [
+    "What's something that made you smile today?",
+    "Is there something weighing on your mind right now?",
+    "What would you like to feel more of in your life?",
+    "Tell me about a moment when you felt truly yourself recently.",
+    "What's a small thing you're grateful for today?",
+    "How are you feeling right now, in this moment?",
+    "What's been challenging for you lately?",
+    "What are you proud of yourself for?",
+  ];
+
+  // Shuffle and return random 4-5 prompts
+  return defaultPrompts
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 4);
+}
+
+/**
+ * Save conversation to database
+ * TODO: Implement persistent storage (IndexedDB, backend API, etc.)
+ */
+export async function saveConversation(
+  messages: Message[],
+  summary?: ConversationSummary
+): Promise<string> {
+  console.log('💾 Saving conversation to storage...');
+
+  // For now, just save to memory
+  await saveConversationToMemory(messages);
+
+  // TODO: Also save to persistent storage for past entries
+  // localStorage, IndexedDB, or backend API
+
+  return Date.now().toString();
+}

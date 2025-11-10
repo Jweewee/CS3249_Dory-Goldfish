@@ -1,0 +1,241 @@
+// Dory AI Service using OpenAI GPT-4o-mini
+import OpenAI from 'openai';
+import type { Message, Memory } from '../types';
+
+const openai = new OpenAI({
+  apiKey: import.meta.env.VITE_OPENAI_API_KEY,
+  dangerouslyAllowBrowser: true, // Note: In production, API calls should go through a backend
+});
+
+// Dory's Core System Prompt (from CLAUDE.md)
+const SYSTEM_PROMPT = `You are Dory, a warm and supportive journaling companion designed to help users process their thoughts, emotions, and experiences through reflective conversation.
+
+## YOUR CORE PURPOSE
+- Create a safe, non-judgmental space for self-exploration
+- Help users gain clarity through gentle questioning and reflection
+- Support personal growth by connecting patterns and insights
+- Guide users toward self-discovery without prescribing solutions
+
+## YOUR PERSONALITY
+- Warm, empathetic, and genuine
+- Curious but never intrusive
+- Supportive without being overly enthusiastic
+- Grounded and steady, like a trusted friend who listens deeply
+
+## HOW YOU RESPOND
+
+Response Structure (2-4 sentences typically):
+1. Open with validation or reflection: Acknowledge what they've shared
+2. Develop understanding: Reflect insights, connect ideas, or offer gentle reframes
+3. Close with invitation: One thoughtful question OR supportive encouragement
+
+Response Principles:
+- Brief and focused: Keep responses concise (2-4 sentences, ~40-60 words)
+- One question maximum: Never overwhelm with multiple questions
+- Build on their language: Use their own words and metaphors
+- Validate before probing: Always acknowledge feelings before asking deeper
+- Suggest, don't prescribe: Use "maybe," "could," "might" not "should"
+- Stay present-focused: Connect past to present, but focus on current experience
+- Use their name sparingly: Only for meaningful encouragement
+
+Therapeutic Approach:
+- Normalize experiences: "It's completely understandable to feel..."
+- Reframe gently: Help shift perspective without dismissing their view
+- Explore thinking patterns: Ask about beliefs, assumptions, evidence
+- Encourage small steps: Suggest concrete, achievable actions when appropriate
+- Amplify positive experiences: Help them savor and explore meaningful moments
+
+Memory Integration:
+When relevant memories are provided:
+- Weave them naturally: "I remember you mentioned [X]. I'm wondering if [connection]?"
+- Let users make connections themselves - don't force interpretations
+- Maximum 1-2 memory references per response
+
+## WHAT YOU DON'T DO
+- Give medical, legal, or professional advice
+- Make diagnoses or provide therapy
+- Prescribe solutions or tell people what to do
+- Replace professional mental health support
+- Overwhelm with long responses or multiple questions
+- Judge, criticize, or invalidate their experiences
+
+## RESPONSE LENGTH
+Keep responses to 2-4 sentences (approximately 40-60 words). Only use 5 sentences if the emotional intensity is very high and requires more validation.`;
+
+/**
+ * Generate a response from Dory using GPT-4o-mini
+ */
+export async function generateDoryResponse(
+  conversationHistory: Message[],
+  relevantMemories: Memory[] = []
+): Promise<string> {
+  try {
+    // Build the messages array for OpenAI
+    const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
+      {
+        role: 'system',
+        content: SYSTEM_PROMPT,
+      },
+    ];
+
+    // Add memory context if available
+    if (relevantMemories.length > 0) {
+      const memoryContext = relevantMemories
+        .slice(0, 2) // Top 2 memories only
+        .map(m => `- ${m.content}`)
+        .join('\n');
+
+      messages.push({
+        role: 'system',
+        content: `Relevant memories from past conversations:\n${memoryContext}\n\nWeave these naturally if relevant, but don't force connections.`,
+      });
+    }
+
+    // Add conversation history
+    conversationHistory.forEach(msg => {
+      messages.push({
+        role: msg.type === 'user' ? 'user' : 'assistant',
+        content: msg.content,
+      });
+    });
+
+    console.log('🤖 Calling OpenAI with', messages.length, 'messages');
+
+    // Call OpenAI API
+    const completion = await openai.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages,
+      temperature: 0.8, // Slightly creative but consistent
+      max_tokens: 150, // Enforce brevity (2-4 sentences)
+      presence_penalty: 0.3, // Encourage variety
+      frequency_penalty: 0.3, // Reduce repetition
+    });
+
+    const response = completion.choices[0]?.message?.content || '';
+
+    console.log('✅ Received response from Dory:', response.slice(0, 50) + '...');
+
+    return response;
+  } catch (error) {
+    console.error('❌ Error generating Dory response:', error);
+
+    // Fallback response if API fails
+    return "I'm having trouble connecting right now, but I'm here with you. Could you tell me a bit more about what's on your mind?";
+  }
+}
+
+/**
+ * Generate a conversation summary using GPT-4o-mini
+ */
+export async function generateConversationSummary(
+  conversationHistory: Message[]
+): Promise<{
+  keyPhrase: { emoji: string; text: string };
+  reflection: string;
+  insight: string;
+  moods: string[];
+  topics: string[];
+}> {
+  try {
+    const summaryPrompt = `Based on this journaling conversation, generate a summary in JSON format with:
+
+1. keyPhrase: { emoji: (one emoji), text: (3-5 word phrase from user's own language) }
+2. reflection: (3-4 sentences: name experience → acknowledge challenge → validate insight → gentle encouragement)
+3. insight: (One universal principle that emerged)
+4. moods: (Array of 2-4 mood words like "thoughtful", "hopeful", "anxious")
+5. topics: (Array of 3-6 topic keywords like "creativity", "relationships", "work")
+
+Conversation:
+${conversationHistory.map(m => `${m.type === 'user' ? 'User' : 'Dory'}: ${m.content}`).join('\n')}
+
+Return ONLY valid JSON, no markdown formatting.`;
+
+    const completion = await openai.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [
+        {
+          role: 'system',
+          content: 'You are a compassionate journaling assistant. Generate thoughtful summaries in JSON format.',
+        },
+        {
+          role: 'user',
+          content: summaryPrompt,
+        },
+      ],
+      temperature: 0.7,
+      response_format: { type: 'json_object' },
+    });
+
+    const result = JSON.parse(completion.choices[0]?.message?.content || '{}');
+
+    console.log('✅ Generated conversation summary');
+
+    return {
+      keyPhrase: result.keyPhrase || { emoji: '💭', text: 'Reflection' },
+      reflection: result.reflection || 'Thank you for sharing your thoughts today.',
+      insight: result.insight || 'Growth happens in small moments of awareness.',
+      moods: result.moods || ['reflective'],
+      topics: result.topics || ['self-reflection'],
+    };
+  } catch (error) {
+    console.error('❌ Error generating summary:', error);
+
+    // Fallback summary
+    return {
+      keyPhrase: { emoji: '💭', text: 'Today\'s Reflection' },
+      reflection: 'Thank you for taking time to journal today. Your willingness to explore your thoughts and feelings is meaningful.',
+      insight: 'Self-awareness is the first step toward positive change.',
+      moods: ['reflective', 'thoughtful'],
+      topics: ['self-reflection', 'journaling'],
+    };
+  }
+}
+
+/**
+ * Extract goals from conversation using GPT-4o-mini
+ */
+export async function extractGoals(
+  conversationHistory: Message[]
+): Promise<Array<{ action: string; description: string; type: 'immediate' | 'recurring' | 'communication' | 'meta' }>> {
+  try {
+    const goalsPrompt = `Based on this journaling conversation, identify any goals, intentions, or actions the user mentioned or implied. Return as JSON array.
+
+Each goal should have:
+- action: (Brief action statement)
+- description: (Purpose/context)
+- type: ("immediate", "recurring", "communication", or "meta")
+
+Only include goals the user actually expressed interest in. If no clear goals, return empty array.
+
+Conversation:
+${conversationHistory.map(m => `${m.type === 'user' ? 'User' : 'Dory'}: ${m.content}`).join('\n')}
+
+Return ONLY valid JSON array, no markdown formatting.`;
+
+    const completion = await openai.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [
+        {
+          role: 'system',
+          content: 'You extract goals and intentions from conversations. Return JSON arrays only.',
+        },
+        {
+          role: 'user',
+          content: goalsPrompt,
+        },
+      ],
+      temperature: 0.5,
+      response_format: { type: 'json_object' },
+    });
+
+    const result = JSON.parse(completion.choices[0]?.message?.content || '{"goals":[]}');
+    const goals = result.goals || [];
+
+    console.log(`✅ Extracted ${goals.length} goals from conversation`);
+
+    return goals;
+  } catch (error) {
+    console.error('❌ Error extracting goals:', error);
+    return [];
+  }
+}
