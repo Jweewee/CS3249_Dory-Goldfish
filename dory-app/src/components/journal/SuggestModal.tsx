@@ -1,11 +1,12 @@
 import React from 'react';
 import { theme } from '../../styles/theme';
-import type { SuggestPrompt } from '../../types';
+import type { SuggestPrompt, JournalingType } from '../../types';
 
 interface SuggestModalProps {
   isOpen: boolean;
   prompts: SuggestPrompt[];
   onSelectPrompt: (prompt: string) => void;
+  onSelectJournalingType: (type: JournalingType) => void;
   onClose: () => void;
 }
 
@@ -13,12 +14,18 @@ const SuggestModal: React.FC<SuggestModalProps> = ({
   isOpen,
   prompts,
   onSelectPrompt,
+  onSelectJournalingType,
   onClose,
 }) => {
   if (!isOpen) return null;
 
   const handleSelectPrompt = (promptText: string) => {
     onSelectPrompt(promptText);
+    onClose();
+  };
+
+  const handleSelectJournalingType = (type: JournalingType) => {
+    onSelectJournalingType(type);
     onClose();
   };
 
@@ -41,15 +48,53 @@ const SuggestModal: React.FC<SuggestModalProps> = ({
         </h2>
 
         <div style={styles.promptsList}>
-          {prompts.map((prompt) => (
-            <button
-              key={prompt.id}
-              style={styles.promptCard}
-              onClick={() => handleSelectPrompt(prompt.text)}
-            >
-              {prompt.text}
-            </button>
-          ))}
+          {/* Guided Journaling Section */}
+          <div style={styles.section}>
+            <h3 style={styles.sectionTitle}>Guided Journaling</h3>
+            <div style={styles.guidedCardsContainer}>
+              <button
+                style={styles.guidedCard}
+                onClick={() => handleSelectJournalingType('positive-psychology')}
+              >
+                <span style={styles.guidedEmoji}>🌱</span>
+                <div style={styles.guidedContent}>
+                  <h4 style={styles.guidedTitle}>Positive Psychology</h4>
+                  <p style={styles.guidedDescription}>
+                    Nurture strengths, cultivate gratitude, and build resilience
+                  </p>
+                </div>
+              </button>
+              
+              <button
+                style={styles.guidedCard}
+                onClick={() => handleSelectJournalingType('nervous-system')}
+              >
+                <span style={styles.guidedEmoji}>🧘</span>
+                <div style={styles.guidedContent}>
+                  <h4 style={styles.guidedTitle}>Nervous System Rebalancing</h4>
+                  <p style={styles.guidedDescription}>
+                    Identify triggers and find what brings you back to calm
+                  </p>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Regular Prompts Section */}
+          <div style={styles.section}>
+            <h3 style={styles.sectionTitle}>Quick Prompts</h3>
+            <div style={styles.regularPromptsContainer}>
+              {prompts.map((prompt) => (
+                <button
+                  key={prompt.id}
+                  style={styles.promptCard}
+                  onClick={() => handleSelectPrompt(prompt.text)}
+                >
+                  {prompt.text}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         <button style={styles.skipButton} onClick={onClose}>
@@ -109,7 +154,73 @@ const styles: { [key: string]: React.CSSProperties } = {
     padding: '0 16px',
     display: 'flex',
     flexDirection: 'column',
-    gap: '12px',
+    gap: theme.spacing.lg,
+  },
+  section: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing.sm,
+  },
+  sectionTitle: {
+    fontSize: theme.typography.fontSize.caption,
+    fontWeight: theme.typography.fontWeight.semibold,
+    color: theme.colors.text.secondary,
+    textTransform: 'uppercase',
+    letterSpacing: '0.5px',
+    margin: 0,
+    padding: `0 ${theme.spacing.xs}`,
+  },
+  guidedCardsContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing.sm,
+  },
+  guidedCard: {
+    width: '100%',
+    padding: theme.spacing.md,
+    backgroundColor: theme.colors.background.white,
+    border: `2px solid ${theme.colors.primary.softTerracotta}`,
+    borderRadius: theme.borderRadius.md,
+    cursor: 'pointer',
+    transition: `all 150ms ease`,
+    textAlign: 'left',
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  guidedEmoji: {
+    fontSize: '32px',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '48px',
+    height: '48px',
+    borderRadius: '50%',
+    border: `1px solid rgba(201, 197, 188, 0.3)`,
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+    padding: '6px',
+    flexShrink: 0,
+  },
+  guidedContent: {
+    flex: 1,
+    minWidth: 0,
+  },
+  guidedTitle: {
+    fontSize: theme.typography.fontSize.body,
+    fontWeight: theme.typography.fontWeight.semibold,
+    color: theme.colors.text.primary,
+    margin: `0 0 ${theme.spacing.xs} 0`,
+  },
+  guidedDescription: {
+    fontSize: theme.typography.fontSize.bodySmall,
+    color: theme.colors.text.secondary,
+    lineHeight: theme.typography.lineHeight.normal,
+    margin: 0,
+  },
+  regularPromptsContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing.sm,
   },
   promptCard: {
     width: '100%',

@@ -1,11 +1,24 @@
 // API Service Layer for Dory Backend Integration
 // Integrates LLM (OpenAI), mem0 (memory), and safety checks
 
-import type { Message, Memory, ConversationSummary } from '../types';
+import type { Message, Memory, ConversationSummary, JournalingType } from '../types';
 import { generateDoryResponse, generateConversationSummary, extractGoals } from './dory';
 import { searchMemories, addToMemory, getAllMemories } from './memory';
+import { getActiveProfileId } from './profile';
 
-const USER_ID = import.meta.env.VITE_USER_ID || 'demo_user';
+/**
+ * Get the current profile ID, falling back to a default if none exists
+ */
+function getCurrentProfileId(): string {
+  const profileId = getActiveProfileId();
+  if (!profileId) {
+    // This shouldn't happen if ProfileProvider initialized correctly,
+    // but provide a fallback for safety
+    console.warn('No active profile found, using default');
+    return 'default_profile';
+  }
+  return profileId;
+}
 
 /**
  * Send a user message to Dory and get a response
@@ -13,25 +26,47 @@ const USER_ID = import.meta.env.VITE_USER_ID || 'demo_user';
  * - mem0 for memory retrieval
  * - OpenAI GPT-4o-mini for response generation
  * - Guardrails AI for safety checks (TODO)
+ * - Optional guided journaling with specific approaches
  */
 export async function sendMessage(
   userMessage: string,
-  conversationHistory: Message[]
+  conversationHistory: Message[],
+  journalingType?: JournalingType
 ): Promise<{ response: string; memories: Memory[] }> {
   try {
     console.log('📨 Processing user message:', userMessage);
+    const profileId = getCurrentProfileId();
 
-    // 1. Search for relevant memories based on the user's message
-    const relevantMemories = await searchMemories(userMessage, USER_ID);
+    // 1. Search for relevant memories based on the user's message (skip if starting guided session)
+    const relevantMemories = userMessage ? await searchMemories(userMessage, profileId) : [];
 
     console.log(`💭 Found ${relevantMemories.length} relevant memories`);
 
-    // 2. Generate Dory's response using conversation history and memories
-    const response = await generateDoryResponse(conversationHistory, relevantMemories);
+    // 2. Generate Dory's response using conversation history, memories, and journaling type
+    const response = await generateDoryResponse(conversationHistory, relevantMemories, journalingType);
 
-    // 3. Add the new exchange to memory (async, don't wait)
-    // We'll update memory after the conversation is complete
-    // to avoid slowing down each response
+    // 3. Save this exchange to memory immediately (async, don't wait)
+    // Only save if there's an actual user message
+    if (userMessage) {
+      const userMsg: Message = {
+        id: Date.now().toString(),
+        type: 'user',
+        content: userMessage,
+        timestamp: new Date(),
+      };
+
+      const doryMsg: Message = {
+        id: (Date.now() + 1).toString(),
+        type: 'dory',
+        content: response,
+        timestamp: new Date(),
+      };
+
+      // Save in background to avoid slowing down response
+      addToMemory([userMsg, doryMsg], profileId).catch(err =>
+        console.error('⚠️ Failed to save memory in background:', err)
+      );
+    }
 
     return {
       response,
@@ -57,7 +92,8 @@ export async function saveConversationToMemory(
 ): Promise<void> {
   try {
     console.log('💾 Saving conversation to memory...');
-    await addToMemory(messages, USER_ID);
+    const profileId = getCurrentProfileId();
+    await addToMemory(messages, profileId);
     console.log('✅ Conversation saved to memory');
   } catch (error) {
     console.error('❌ Error saving conversation to memory:', error);
@@ -69,9 +105,10 @@ export async function saveConversationToMemory(
  */
 export async function getRelevantMemories(
   query: string,
-  userId: string = USER_ID
+  profileId?: string
 ): Promise<Memory[]> {
-  return searchMemories(query, userId);
+  const id = profileId || getCurrentProfileId();
+  return searchMemories(query, id);
 }
 
 /**
@@ -79,7 +116,8 @@ export async function getRelevantMemories(
  */
 export async function getUserMemories(): Promise<Memory[]> {
   try {
-    return await getAllMemories(USER_ID);
+    const profileId = getCurrentProfileId();
+    return await getAllMemories(profileId);
   } catch (error) {
     console.error('❌ Error getting user memories:', error);
     return [];

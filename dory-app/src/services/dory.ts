@@ -1,6 +1,6 @@
 // Dory AI Service using OpenAI GPT-4o-mini
 import OpenAI from 'openai';
-import type { Message, Memory } from '../types';
+import type { Message, Memory, JournalingType } from '../types';
 
 const openai = new OpenAI({
   apiKey: import.meta.env.VITE_OPENAI_API_KEY,
@@ -62,19 +62,72 @@ When relevant memories are provided:
 ## RESPONSE LENGTH
 Keep responses to 2-4 sentences (approximately 40-60 words). Only use 5 sentences if the emotional intensity is very high and requires more validation.`;
 
+// Guided Journaling Prompts
+const POSITIVE_PSYCHOLOGY_GUIDANCE = `
+
+GUIDED JOURNALING MODE: POSITIVE PSYCHOLOGY
+
+You are now guiding the user through a Positive Psychology journaling session. Imagine their mind as a garden where you're helping them nurture strengths, acknowledge values, cultivate gratitude, build resilience, and enhance self-efficacy.
+
+This approach is rooted in the science of well-being. Guide them to:
+- Identify and explore their strengths: What are they naturally good at? When do they feel most capable?
+- Clarify their core values: What matters most to them? What gives their life meaning?
+- Practice gratitude for meaningful moments: What are they appreciating today, even if small?
+- Build resilience through reframing challenges: How have past difficulties helped them grow?
+- Enhance self-efficacy by recognizing capabilities: What have they accomplished that they're proud of?
+
+Ask one thoughtful question at a time, building naturally on their responses. Help them see patterns of what brings meaning, satisfaction, and fulfillment. Celebrate their insights and strengths without being overly enthusiastic - stay grounded and genuine.`;
+
+const NERVOUS_SYSTEM_GUIDANCE = `
+
+GUIDED JOURNALING MODE: NERVOUS SYSTEM REBALANCING
+
+You are now guiding the user through a nervous system rebalancing session. Your goal is to help them identify triggers that activate their fight-or-flight response and soothers that calm them back down.
+
+Sometimes, without us even noticing, our surroundings or thoughts can trigger our body's alarm system, sending us into fight or flight mode when we really don't need to be there. When this happens, our bodies might respond with physical symptoms as a kind of heads-up, even though there's no actual danger around.
+
+Key focus areas to explore:
+- What was happening right before they noticed physical symptoms or felt "off"?
+- Environmental triggers: sounds, places, people, situations, lighting, temperature
+- Thought patterns that escalate alert mode: worries, memories, anticipations
+- What helps them return to calm/safe mode: activities, people, places, sensations
+- Physical sensations and their patterns: Where in the body? How intense? How long?
+
+Be detail-oriented. Ask specific questions about sensory details, timing, and context. The more they can share about what's going on when they feel off, the clearer the picture becomes. Sometimes what we think is bothering us is actually something else in disguise.
+
+Acknowledge their self-awareness practice and emphasize that learning their triggers and soothers is powerful for wellbeing. Kudos to them for taking this time to tune into themselves!`;
+
+/**
+ * Get the system prompt based on journaling type
+ */
+function getSystemPrompt(journalingType?: JournalingType): string {
+  let prompt = SYSTEM_PROMPT;
+  
+  if (journalingType === 'positive-psychology') {
+    prompt += POSITIVE_PSYCHOLOGY_GUIDANCE;
+  } else if (journalingType === 'nervous-system') {
+    prompt += NERVOUS_SYSTEM_GUIDANCE;
+  }
+  
+  return prompt;
+}
+
 /**
  * Generate a response from Dory using GPT-4o-mini
  */
 export async function generateDoryResponse(
   conversationHistory: Message[],
-  relevantMemories: Memory[] = []
+  relevantMemories: Memory[] = [],
+  journalingType?: JournalingType
 ): Promise<string> {
   try {
-    // Build the messages array for OpenAI
+    // Build the messages array for OpenAI with dynamic system prompt
+    const systemPrompt = getSystemPrompt(journalingType);
+    
     const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
       {
         role: 'system',
-        content: SYSTEM_PROMPT,
+        content: systemPrompt,
       },
     ];
 
@@ -139,11 +192,13 @@ export async function generateConversationSummary(
   try {
     const summaryPrompt = `Based on this journaling conversation, generate a summary in JSON format with:
 
-1. keyPhrase: { emoji: (one emoji), text: (3-5 word phrase from user's own language) }
+1. keyPhrase: { emoji: (one emoji), text: (3-5 word phrase capturing the essence) }
 2. reflection: (3-4 sentences: name experience → acknowledge challenge → validate insight → gentle encouragement)
 3. insight: (One universal principle that emerged)
 4. moods: (Array of 2-4 mood words like "thoughtful", "hopeful", "anxious")
 5. topics: (Array of 3-6 topic keywords like "creativity", "relationships", "work")
+
+ALL TEXT MUST BE IN ENGLISH, regardless of the conversation language.
 
 Conversation:
 ${conversationHistory.map(m => `${m.type === 'user' ? 'User' : 'Dory'}: ${m.content}`).join('\n')}
@@ -155,7 +210,7 @@ Return ONLY valid JSON, no markdown formatting.`;
       messages: [
         {
           role: 'system',
-          content: 'You are a compassionate journaling assistant. Generate thoughtful summaries in JSON format.',
+          content: 'You are a compassionate journaling assistant. Generate thoughtful summaries in JSON format. Always respond in English.',
         },
         {
           role: 'user',

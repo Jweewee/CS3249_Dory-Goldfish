@@ -5,10 +5,13 @@ import InsightsScreen from './screens/InsightsScreen';
 import GoalsScreen from './screens/GoalsScreen';
 import PastEntriesScreen from './screens/PastEntriesScreen';
 import SummaryScreen from './components/summary/SummaryScreen';
-import type { Tab, ConversationSummary } from './types';
+import { ProfileProvider, useProfile } from './contexts/ProfileContext';
+import type { Tab, ConversationSummary, Goal } from './types';
+import { addGoals } from './services/goals';
 import { theme } from './styles/theme';
 
-function App() {
+function AppContent() {
+  const { currentProfile } = useProfile();
   const [activeTab, setActiveTab] = useState<Tab>('journal');
   const [currentSummary, setCurrentSummary] = useState<ConversationSummary | null>(null);
 
@@ -27,6 +30,13 @@ function App() {
     console.log('Share summary');
   };
 
+  const handleSaveGoals = (goals: Goal[]) => {
+    if (currentProfile) {
+      addGoals(goals, currentProfile.id);
+      console.log('✅ Goals saved to profile:', currentProfile.name);
+    }
+  };
+
   const renderContent = () => {
     if (currentSummary) {
       return (
@@ -34,6 +44,7 @@ function App() {
           summary={currentSummary}
           onBack={handleBackFromSummary}
           onShare={handleShareSummary}
+          onSaveGoals={handleSaveGoals}
         />
       );
     }
@@ -61,6 +72,14 @@ function App() {
         <TabBar activeTab={activeTab} onTabChange={setActiveTab} />
       )}
     </div>
+  );
+}
+
+function App() {
+  return (
+    <ProfileProvider>
+      <AppContent />
+    </ProfileProvider>
   );
 }
 

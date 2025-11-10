@@ -17,21 +17,23 @@ const tabs: { id: Tab; icon: string; label: string }[] = [
 const TabBar: React.FC<TabBarProps> = ({ activeTab, onTabChange }) => {
   return (
     <nav style={styles.tabBar} role="tablist">
-      {tabs.map((tab) => (
-        <button
-          key={tab.id}
-          role="tab"
-          aria-selected={activeTab === tab.id}
-          aria-label={`${tab.label} tab`}
-          style={{
-            ...styles.tab,
-            color: activeTab === tab.id ? theme.colors.primary.softTerracotta : theme.colors.text.tertiary,
-          }}
-          onClick={() => onTabChange(tab.id)}
-        >
-          <span style={styles.tabIcon}>{tab.icon}</span>
-          <span style={styles.tabLabel}>{tab.label}</span>
-        </button>
+      {tabs.map((tab, index) => (
+        <React.Fragment key={tab.id}>
+          <button
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            aria-label={`${tab.label} tab`}
+            style={{
+              ...styles.tab,
+              color: activeTab === tab.id ? theme.colors.primary.softTerracotta : theme.colors.text.tertiary,
+            }}
+            onClick={() => onTabChange(tab.id)}
+          >
+            <span style={styles.tabIcon}>{tab.icon}</span>
+            <span style={styles.tabLabel}>{tab.label}</span>
+          </button>
+          {index < tabs.length - 1 && <div style={styles.divider} />}
+        </React.Fragment>
       ))}
     </nav>
   );
@@ -74,6 +76,12 @@ const styles: { [key: string]: React.CSSProperties } = {
   tabLabel: {
     fontSize: '11px',
     fontWeight: theme.typography.fontWeight.medium,
+  },
+  divider: {
+    width: '1px',
+    height: '60%',
+    backgroundColor: theme.colors.border.default,
+    opacity: 0.5,
   },
 };
 

@@ -5,21 +5,27 @@ import MemorySidebar from '../components/layout/MemorySidebar';
 import ConversationArea from '../components/journal/ConversationArea';
 import InputArea from '../components/journal/InputArea';
 import SuggestModal from '../components/journal/SuggestModal';
-import type { Message, Memory, SuggestPrompt, ConversationSummary } from '../types';
+import ProfileManager from '../components/profile/ProfileManager';
+import { useProfile } from '../contexts/ProfileContext';
+import type { Message, Memory, SuggestPrompt, ConversationSummary, JournalingType } from '../types';
 import { sendMessage, getUserMemories, getSuggestedPrompts, generateSummary } from '../services/api';
+import { saveEntry } from '../services/entries';
 
 interface JournalScreenProps {
   onFinishEntry: (summary: ConversationSummary) => Promise<void>;
 }
 
 const JournalScreen: React.FC<JournalScreenProps> = ({ onFinishEntry }) => {
+  const { currentProfile } = useProfile();
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isMemorySidebarOpen, setIsMemorySidebarOpen] = useState(false);
   const [isSuggestModalOpen, setIsSuggestModalOpen] = useState(false);
+  const [isProfileManagerOpen, setIsProfileManagerOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [memories, setMemories] = useState<Memory[]>([]);
   const [prompts, setPrompts] = useState<SuggestPrompt[]>([]);
+  const [activeJournalingType, setActiveJournalingType] = useState<JournalingType>(null);
 
   // Load memories when sidebar opens
   useEffect(() => {
@@ -74,8 +80,8 @@ const JournalScreen: React.FC<JournalScreenProps> = ({ onFinishEntry }) => {
     setIsLoading(true);
 
     try {
-      // Call real API with OpenAI and mem0
-      const result = await sendMessage(userMessage.content, updatedMessages);
+      // Call real API with OpenAI and mem0, passing journaling type
+      const result = await sendMessage(userMessage.content, updatedMessages, activeJournalingType);
 
       // Create Dory's response message
       const doryResponse: Message = {
@@ -108,18 +114,58 @@ const JournalScreen: React.FC<JournalScreenProps> = ({ onFinishEntry }) => {
     setInputValue(promptText);
   };
 
+  const handleSelectJournalingType = async (type: JournalingType) => {
+    setActiveJournalingType(type);
+    setIsLoading(true);
+
+    try {
+      // Trigger the first AI message to start the guided session
+      const result = await sendMessage('', [], type);
+
+      // Create Dory's initial guidance message
+      const doryResponse: Message = {
+        id: Date.now().toString(),
+        type: 'dory',
+        content: result.response,
+        timestamp: new Date(),
+      };
+
+      setMessages([doryResponse]);
+    } catch (error) {
+      console.error('Error starting guided journaling:', error);
+      
+      // Fallback message
+      const fallbackResponse: Message = {
+        id: Date.now().toString(),
+        type: 'dory',
+        content: "I'm ready to guide you. What's on your mind today?",
+        timestamp: new Date(),
+      };
+
+      setMessages([fallbackResponse]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleFinishEntry = async () => {
-    if (messages.length === 0) return;
+    if (messages.length === 0 || !currentProfile) return;
 
     try {
       setIsLoading(true);
       console.log('📊 Generating summary for', messages.length, 'messages...');
 
       const summary = await generateSummary(messages);
+      
+      // Save entry to profile storage
+      saveEntry(messages, summary, currentProfile.id);
+      console.log('✅ Entry saved to profile:', currentProfile.name);
+      
       await onFinishEntry(summary);
 
-      // Clear messages for next entry
+      // Clear messages and reset journaling type for next entry
       setMessages([]);
+      setActiveJournalingType(null);
     } catch (error) {
       console.error('Error finishing entry:', error);
       alert('There was an error generating your summary. Please try again.');
@@ -139,7 +185,10 @@ const JournalScreen: React.FC<JournalScreenProps> = ({ onFinishEntry }) => {
 
   return (
     <div style={styles.container}>
-      <Header onMenuClick={() => setIsMemorySidebarOpen(true)} />
+      <Header
+        onMenuClick={() => setIsMemorySidebarOpen(true)}
+        onProfileManage={() => setIsProfileManagerOpen(true)}
+      />
 
       <div style={styles.dateBar}>
         <span style={styles.dateText}>{getCurrentDate()}</span>
@@ -167,7 +216,13 @@ const JournalScreen: React.FC<JournalScreenProps> = ({ onFinishEntry }) => {
         isOpen={isSuggestModalOpen}
         prompts={prompts}
         onSelectPrompt={handleSelectPrompt}
+        onSelectJournalingType={handleSelectJournalingType}
         onClose={() => setIsSuggestModalOpen(false)}
+      />
+
+      <ProfileManager
+        isOpen={isProfileManagerOpen}
+        onClose={() => setIsProfileManagerOpen(false)}
       />
     </div>
   );

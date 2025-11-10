@@ -58,6 +58,15 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   icon: {
     fontSize: '64px',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '120px',
+    height: '120px',
+    borderRadius: '50%',
+    border: `1px solid rgba(201, 197, 188, 0.3)`,
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+    padding: '20px',
   },
   text: {
     fontSize: theme.typography.fontSize.body,

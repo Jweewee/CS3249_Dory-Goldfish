@@ -31,6 +31,15 @@ const styles: { [key: string]: React.CSSProperties } = {
   icon: {
     fontSize: '14px',
     lineHeight: 1,
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '20px',
+    height: '20px',
+    borderRadius: '50%',
+    border: `1px solid rgba(201, 197, 188, 0.3)`,
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+    padding: '2px',
   },
   text: {
     fontSize: theme.typography.fontSize.caption,

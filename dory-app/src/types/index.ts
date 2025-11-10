@@ -13,6 +13,12 @@ export interface Memory {
   content: string;
   dateReferenced: Date;
   preview?: string;
+  // Enhanced fields for better search
+  summary?: string;           // GPT-generated summary
+  keywords?: string[];        // Extracted keywords
+  topics?: string[];          // Main topics
+  emotions?: string[];        // Emotions expressed
+  conversationContext?: string; // What was being discussed
 }
 
 export interface Goal {
@@ -50,6 +56,24 @@ export interface SuggestPrompt {
   text: string;
   category?: string;
 }
+
+export interface Profile {
+  id: string;
+  name: string;
+  avatar?: string;
+  createdAt: Date;
+}
+
+export interface SavedEntry {
+  id: string;
+  profileId: string;
+  messages: Message[];
+  summary: ConversationSummary;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type JournalingType = 'positive-psychology' | 'nervous-system' | null;
 
 export type Tab = 'journal' | 'insights' | 'goals' | 'past';
 
