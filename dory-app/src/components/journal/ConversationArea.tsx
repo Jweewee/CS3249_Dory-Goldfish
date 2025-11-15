@@ -24,7 +24,6 @@ const ConversationArea: React.FC<ConversationAreaProps> = ({ messages, isLoading
       {messages.length === 0 && !isLoading ? (
         <div style={styles.emptyState}>
           <p style={styles.emptyStateText}>What's on your mind?</p>
-          <p style={styles.emptyStatePlaceholder}>Write</p>
         </div>
       ) : (
         <div style={styles.messagesList}>
@@ -47,7 +46,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     flex: 1,
     overflowY: 'auto',
     padding: theme.spacing.md,
-    paddingBottom: '240px', // Account for fixed InputArea (max height ~220px + extra spacing)
+    paddingBottom: '300px', // Account for InputArea height
     backgroundColor: theme.colors.background.primary,
   },
   emptyState: {

@@ -294,3 +294,52 @@ Return ONLY valid JSON array, no markdown formatting.`;
     return [];
   }
 }
+
+/**
+ * Extract people/character names from conversation using GPT-4o-mini
+ */
+export async function extractCharacters(
+  conversationHistory: Message[]
+): Promise<string[]> {
+  try {
+    const charactersPrompt = `Extract all proper nouns representing people (names) mentioned in this journaling conversation.
+
+Rules:
+- Only include actual people's names (not places, brands, or general nouns)
+- Include nicknames if clearly referring to people
+- Return first names only (e.g., "John" not "John Smith")
+- Exclude the user's own name if mentioned
+- If no people mentioned, return empty array
+
+Conversation:
+${conversationHistory.map(m => `${m.type === 'user' ? 'User' : 'Dory'}: ${m.content}`).join('\n')}
+
+Return ONLY valid JSON with "characters" array, no markdown formatting.`;
+
+    const completion = await openai.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [
+        {
+          role: 'system',
+          content: 'You extract people\'s names from conversations. Return JSON only.',
+        },
+        {
+          role: 'user',
+          content: charactersPrompt,
+        },
+      ],
+      temperature: 0.3,
+      response_format: { type: 'json_object' },
+    });
+
+    const result = JSON.parse(completion.choices[0]?.message?.content || '{"characters":[]}');
+    const characters = result.characters || [];
+
+    console.log(`✅ Extracted ${characters.length} characters from conversation`);
+
+    return characters;
+  } catch (error) {
+    console.error('❌ Error extracting characters:', error);
+    return [];
+  }
+}

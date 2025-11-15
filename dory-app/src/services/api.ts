@@ -2,7 +2,7 @@
 // Integrates LLM (OpenAI), mem0 (memory), and safety checks
 
 import type { Message, Memory, ConversationSummary, JournalingType } from '../types';
-import { generateDoryResponse, generateConversationSummary, extractGoals } from './dory';
+import { generateDoryResponse, generateConversationSummary, extractGoals, extractCharacters } from './dory';
 import { searchMemories, addToMemory, getAllMemories } from './memory';
 import { getActiveProfileId } from './profile';
 
@@ -126,21 +126,22 @@ export async function getUserMemories(): Promise<Memory[]> {
 
 /**
  * Generate a summary for a completed conversation
- * Includes: key phrase, reflection, insight, moods, topics, and goals
+ * Includes: key phrase, reflection, insight, moods, topics, goals, and characters
  */
 export async function generateSummary(
   conversationHistory: Message[]
-): Promise<ConversationSummary> {
+): Promise<{ summary: ConversationSummary; characters: string[] }> {
   try {
     console.log('📊 Generating conversation summary...');
 
     // 1. Save conversation to memory first
     await saveConversationToMemory(conversationHistory);
 
-    // 2. Generate summary components
-    const [summaryData, goals] = await Promise.all([
+    // 2. Generate summary components (including character extraction)
+    const [summaryData, goals, characters] = await Promise.all([
       generateConversationSummary(conversationHistory),
       extractGoals(conversationHistory),
+      extractCharacters(conversationHistory),
     ]);
 
     // 3. Combine into full summary
@@ -163,20 +164,23 @@ export async function generateSummary(
 
     console.log('✅ Summary generated successfully');
 
-    return summary;
+    return { summary, characters };
   } catch (error) {
     console.error('❌ Error generating summary:', error);
 
     // Fallback summary
     return {
-      id: Date.now().toString(),
-      keyPhrase: { emoji: '💭', text: "Today's Reflection" },
-      reflection: 'Thank you for taking time to journal today. Your willingness to explore your thoughts and feelings is meaningful.',
-      insight: 'Self-awareness is the first step toward positive change.',
-      moods: ['reflective', 'thoughtful'],
-      topics: ['self-reflection', 'journaling'],
-      goals: [],
-      conversationDate: new Date(),
+      summary: {
+        id: Date.now().toString(),
+        keyPhrase: { emoji: '💭', text: "Today's Reflection" },
+        reflection: 'Thank you for taking time to journal today. Your willingness to explore your thoughts and feelings is meaningful.',
+        insight: 'Self-awareness is the first step toward positive change.',
+        moods: ['reflective', 'thoughtful'],
+        topics: ['self-reflection', 'journaling'],
+        goals: [],
+        conversationDate: new Date(),
+      },
+      characters: [],
     };
   }
 }
@@ -233,7 +237,7 @@ export async function checkMessageSafety(
  * Get suggested writing prompts
  */
 export async function getSuggestedPrompts(
-  context?: Message[]
+  _context?: Message[]
 ): Promise<string[]> {
   // TODO: Could make this context-aware using GPT
 
@@ -260,7 +264,7 @@ export async function getSuggestedPrompts(
  */
 export async function saveConversation(
   messages: Message[],
-  summary?: ConversationSummary
+  _summary?: ConversationSummary
 ): Promise<string> {
   console.log('💾 Saving conversation to storage...');
 

@@ -30,6 +30,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
         <p style={{
           ...styles.text,
           fontSize: isDory ? theme.typography.fontSize.doryMessage : theme.typography.fontSize.userMessage,
+          color: isDory ? theme.colors.text.primary : theme.colors.text.secondary,
         }}>
           {message.content}
         </p>
@@ -42,7 +43,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   messageContainer: {
     display: 'flex',
     flexDirection: 'column',
-    marginBottom: '12px',
+    marginBottom: '16px',
     maxWidth: theme.dimensions.messageBubble.maxWidth,
   },
   bubble: {
@@ -52,15 +53,17 @@ const styles: { [key: string]: React.CSSProperties } = {
     lineHeight: theme.typography.lineHeight.veryLoose,
   },
   doryBubble: {
-    backgroundColor: theme.colors.ui.doryMessageBg,
+    backgroundColor: 'rgba(245, 241, 235, 0.4)', // Very subtle, low opacity background
     padding: '12px 16px',
     borderRadius: '16px 16px 16px 4px',
-    boxShadow: theme.shadows.sm,
+    border: '1px solid rgba(201, 197, 188, 0.15)', // Faint border
   },
   userBubble: {
-    backgroundColor: theme.colors.ui.userMessageBg,
-    padding: '8px 0',
+    backgroundColor: 'transparent', // No background - journal entry style
+    padding: '4px 0',
     alignSelf: 'flex-end',
+    borderLeft: 'none',
+    fontStyle: 'normal',
   },
   text: {
     color: theme.colors.text.primary,

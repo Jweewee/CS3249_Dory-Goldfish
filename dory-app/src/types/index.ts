@@ -69,6 +69,7 @@ export interface SavedEntry {
   profileId: string;
   messages: Message[];
   summary: ConversationSummary;
+  characters?: string[]; // Names of people mentioned
   createdAt: Date;
   updatedAt: Date;
 }

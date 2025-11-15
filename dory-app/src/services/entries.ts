@@ -61,7 +61,8 @@ function saveEntries(entries: SavedEntry[], profileId: string): void {
 export function saveEntry(
   messages: Message[],
   summary: ConversationSummary,
-  profileId: string
+  profileId: string,
+  characters?: string[]
 ): SavedEntry {
   const entries = getAllEntries(profileId);
   
@@ -70,6 +71,7 @@ export function saveEntry(
     profileId,
     messages,
     summary,
+    characters,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

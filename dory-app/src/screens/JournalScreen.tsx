@@ -155,10 +155,10 @@ const JournalScreen: React.FC<JournalScreenProps> = ({ onFinishEntry }) => {
       setIsLoading(true);
       console.log('📊 Generating summary for', messages.length, 'messages...');
 
-      const summary = await generateSummary(messages);
+      const { summary, characters } = await generateSummary(messages);
       
-      // Save entry to profile storage
-      saveEntry(messages, summary, currentProfile.id);
+      // Save entry to profile storage with characters
+      saveEntry(messages, summary, currentProfile.id, characters);
       console.log('✅ Entry saved to profile:', currentProfile.name);
       
       await onFinishEntry(summary);

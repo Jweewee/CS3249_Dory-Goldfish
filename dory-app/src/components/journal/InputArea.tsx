@@ -27,7 +27,7 @@ const InputArea: React.FC<InputAreaProps> = ({
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 120)}px`;
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 200)}px`;
     }
   }, [value]);
 
@@ -53,6 +53,12 @@ const InputArea: React.FC<InputAreaProps> = ({
 
   return (
     <div style={styles.container}>
+      <style>{`
+        textarea::placeholder {
+          color: #9A9089;
+          opacity: 0.5;
+        }
+      `}</style>
       <div style={styles.inputWrapper}>
         <textarea
           ref={textareaRef}
@@ -125,9 +131,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     right: 0,
     minHeight: theme.dimensions.inputArea.minHeight,
     padding: '12px 16px',
-    backgroundColor: theme.colors.background.elevated,
-    borderTop: `1px solid ${theme.colors.border.default}`,
-    boxShadow: '0 -2px 8px rgba(45, 37, 32, 0.06)',
+    backgroundColor: theme.colors.background.primary,
     maxWidth: '428px',
     margin: '0 auto',
   },
@@ -137,18 +141,18 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   textarea: {
     width: '100%',
-    minHeight: '44px',
-    maxHeight: '120px',
-    padding: '12px 16px',
-    backgroundColor: theme.colors.background.white,
-    border: `1px solid ${theme.colors.border.default}`,
+    minHeight: '100px',
+    maxHeight: '200px',
+    padding: '16px',
+    backgroundColor: 'transparent',
+    border: 'none',
     borderRadius: theme.borderRadius.md,
     fontSize: theme.typography.fontSize.body,
     color: theme.colors.text.primary,
     fontFamily: theme.typography.fontFamily.system,
+    lineHeight: theme.typography.lineHeight.loose,
     resize: 'none',
     outline: 'none',
-    transition: `border-color ${theme.animations.standard}`,
   },
   inputModes: {
     display: 'flex',

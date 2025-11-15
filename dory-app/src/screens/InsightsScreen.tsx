@@ -1,7 +1,30 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { theme } from '../styles/theme';
+import { useProfile } from '../contexts/ProfileContext';
+import { aggregateInsights, type InsightsData } from '../services/insights';
+import EmotionalLandscape from '../components/insights/EmotionalLandscape';
+import KeyThemes from '../components/insights/KeyThemes';
+import CastOfCharacters from '../components/insights/CastOfCharacters';
 
 const InsightsScreen: React.FC = () => {
+  const { currentProfile } = useProfile();
+  const [insights, setInsights] = useState<InsightsData | null>(null);
+
+  useEffect(() => {
+    if (currentProfile) {
+      loadInsights();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentProfile]);
+
+  const loadInsights = () => {
+    if (!currentProfile) return;
+    const data = aggregateInsights(currentProfile.id);
+    setInsights(data);
+  };
+
+  const hasData = insights && insights.totalEntries > 0;
+
   return (
     <div style={styles.container}>
       <header style={styles.header}>
@@ -9,13 +32,21 @@ const InsightsScreen: React.FC = () => {
       </header>
 
       <div style={styles.content}>
-        <div style={styles.placeholder}>
-          <span style={styles.icon}>💡</span>
-          <p style={styles.text}>Your insights will appear here</p>
-          <p style={styles.subtitle}>
-            Pattern recognition, emotional trends, and weekly summaries coming soon
-          </p>
-        </div>
+        {!hasData ? (
+          <div style={styles.emptyState}>
+            <span style={styles.icon}>💡</span>
+            <p style={styles.emptyText}>Your insights will appear here</p>
+            <p style={styles.emptySubtitle}>
+              Track patterns in your emotions, themes, and the people in your life
+            </p>
+          </div>
+        ) : (
+          <div style={styles.insightsContainer}>
+            <EmotionalLandscape emotions={insights.emotions} />
+            <KeyThemes themes={insights.themes} />
+            <CastOfCharacters characters={insights.characters} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -44,17 +75,18 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   content: {
     flex: 1,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: theme.spacing.xl,
+    overflowY: 'auto',
+    padding: theme.spacing.md,
   },
-  placeholder: {
+  emptyState: {
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: theme.spacing.md,
     textAlign: 'center',
+    height: '100%',
+    padding: theme.spacing.xl,
   },
   icon: {
     fontSize: '64px',
@@ -68,15 +100,18 @@ const styles: { [key: string]: React.CSSProperties } = {
     backgroundColor: 'rgba(255, 255, 255, 0.5)',
     padding: '20px',
   },
-  text: {
+  emptyText: {
     fontSize: theme.typography.fontSize.body,
     color: theme.colors.text.secondary,
     margin: 0,
   },
-  subtitle: {
+  emptySubtitle: {
     fontSize: theme.typography.fontSize.bodySmall,
     color: theme.colors.text.tertiary,
     margin: 0,
+  },
+  insightsContainer: {
+    paddingBottom: theme.spacing.xl,
   },
 };
 
